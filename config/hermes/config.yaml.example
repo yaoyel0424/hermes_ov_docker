@@ -1,0 +1,13 @@
+# Hermes Agent 基础配置模板
+# 首次部署后由 init 脚本复制到 data/hermes/config.yaml
+
+# 主对话模型：DeepSeek
+inference:
+  provider: deepseek
+
+model:
+  provider: deepseek
+  default: deepseek-chat
+
+memory:
+  provider: openviking

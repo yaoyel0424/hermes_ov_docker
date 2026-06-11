@@ -1,0 +1,90 @@
+# Hermes Agent + OpenViking 联合部署
+#
+# 快速启动：
+#   1. 复制 .env.example 为 .env 并填写必要变量
+#   2. 运行初始化脚本：.\scripts\init.ps1（Windows）或 ./scripts/init.sh（Linux/macOS）
+#   3. docker compose up -d
+#
+# 服务访问：
+#   - OpenViking API / Web Studio: http://localhost:1933 （Studio: /studio）
+#   - Hermes Gateway API:         http://localhost:8642
+#   - Hermes Dashboard:           http://localhost:9119
+
+services:
+  openviking:
+    image: ghcr.io/volcengine/openviking:${OPENVIKING_IMAGE_TAG:-latest}
+    container_name: openviking
+    restart: unless-stopped
+    ports:
+      - '${OPENVIKING_PORT:-1933}:1933'
+    volumes:
+      - ./data/openviking:/app/.openviking
+    environment:
+      # 禁用内置 vikingbot，避免与 Hermes 功能重复
+      OPENVIKING_WITH_BOT: ${OPENVIKING_WITH_BOT:-0}
+      OPENVIKING_PUBLIC_BASE_URL: ${OPENVIKING_PUBLIC_BASE_URL:-}
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -fsS http://127.0.0.1:1933/health || exit 1']
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    networks:
+      - hermes-ov-net
+
+  hermes:
+    image: nousresearch/hermes-agent:${HERMES_IMAGE_TAG:-latest}
+    container_name: hermes
+    restart: unless-stopped
+    depends_on:
+      openviking:
+        condition: service_healthy
+    ports:
+      - '${HERMES_GATEWAY_PORT:-8642}:8642'
+      - '${HERMES_DASHBOARD_PORT:-9119}:9119'
+    volumes:
+      - ./data/hermes:/opt/data
+    environment:
+      # 容器内用户 UID/GID，与宿主机文件权限对齐（Linux/macOS 建议设置）
+      HERMES_UID: ${HERMES_UID:-10000}
+      HERMES_GID: ${HERMES_GID:-10000}
+      # 启用 Web 控制台
+      HERMES_DASHBOARD: ${HERMES_DASHBOARD:-1}
+      HERMES_DASHBOARD_HOST: 0.0.0.0
+      HERMES_DASHBOARD_PORT: ${HERMES_DASHBOARD_PORT:-9119}
+      # Dashboard 基础认证（强烈建议在生产环境启用）
+      HERMES_DASHBOARD_BASIC_AUTH_USERNAME: ${HERMES_DASHBOARD_BASIC_AUTH_USERNAME:-}
+      HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: ${HERMES_DASHBOARD_BASIC_AUTH_PASSWORD:-}
+      HERMES_DASHBOARD_BASIC_AUTH_SECRET: ${HERMES_DASHBOARD_BASIC_AUTH_SECRET:-}
+      # OpenViking 记忆后端（Docker 内部网络地址）
+      OPENVIKING_ENDPOINT: http://openviking:1933
+      OPENVIKING_API_KEY: ${OPENVIKING_ROOT_API_KEY:-}
+      # LLM API 密钥（DeepSeek 为主，也可写入 data/hermes/.env）
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # QQ 官方机器人（https://q.qq.com）
+      QQ_APP_ID: ${QQ_APP_ID:-}
+      QQ_CLIENT_SECRET: ${QQ_CLIENT_SECRET:-}
+      QQ_ALLOWED_USERS: ${QQ_ALLOWED_USERS:-}
+      QQ_GROUP_ALLOWED_USERS: ${QQ_GROUP_ALLOWED_USERS:-}
+      QQ_ALLOW_ALL_USERS: ${QQ_ALLOW_ALL_USERS:-false}
+      QQ_PORTAL_HOST: ${QQ_PORTAL_HOST:-q.qq.com}
+      # 个人微信 iLink Bot（需先运行 scripts/setup-weixin.ps1 扫码登录）
+      WEIXIN_ACCOUNT_ID: ${WEIXIN_ACCOUNT_ID:-}
+      WEIXIN_TOKEN: ${WEIXIN_TOKEN:-}
+      WEIXIN_DM_POLICY: ${WEIXIN_DM_POLICY:-allowlist}
+      WEIXIN_ALLOWED_USERS: ${WEIXIN_ALLOWED_USERS:-}
+      WEIXIN_GROUP_POLICY: ${WEIXIN_GROUP_POLICY:-disabled}
+    command: ['gateway', 'run']
+    networks:
+      - hermes-ov-net
+    deploy:
+      resources:
+        limits:
+          memory: ${HERMES_MEMORY_LIMIT:-4G}
+          cpus: '${HERMES_CPU_LIMIT:-2.0}'
+
+networks:
+  hermes-ov-net:
+    driver: bridge

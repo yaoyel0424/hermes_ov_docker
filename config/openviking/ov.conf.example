@@ -1,0 +1,33 @@
+{
+  "server": {
+    "host": "0.0.0.0",
+    "port": 1933,
+    "root_api_key": "change-me-to-a-random-secret-key",
+    "cors_origins": ["*"]
+  },
+  "storage": {
+    "workspace": "./data",
+    "agfs": {
+      "backend": "local"
+    },
+    "vectordb": {
+      "backend": "local"
+    }
+  },
+  "embedding": {
+    "dense": {
+      "provider": "volcengine",
+      "api_base": "https://ark.cn-beijing.volces.com/api/v3",
+      "api_key": "your-volcengine-api-key",
+      "model": "doubao-embedding-vision-251215",
+      "dimension": 1024,
+      "input": "multimodal"
+    }
+  },
+  "vlm": {
+    "provider": "openai",
+    "api_base": "https://api.deepseek.com/v1",
+    "model": "deepseek-chat",
+    "api_key": "your-deepseek-api-key"
+  }
+}
